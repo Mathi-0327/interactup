@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { signResetToken } from "@/lib/auth";
+import {
+  formatAuthEmailError,
+  getRequestOrigin,
+  isRateLimitErrorMessage,
+  signResetToken,
+} from "@/lib/auth";
 import { readDb } from "@/lib/store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -18,7 +23,7 @@ export async function POST(req: Request) {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
-    const origin = new URL(req.url).origin;
+    const origin = getRequestOrigin(req);
 
     if (isSupabaseConfigured()) {
       const supabase = await createSupabaseServerClient();
@@ -27,7 +32,10 @@ export async function POST(req: Request) {
           redirectTo: `${origin}/auth/callback?next=/reset-password`,
         });
         if (error) {
-          return NextResponse.json({ error: error.message }, { status: 400 });
+          return NextResponse.json(
+            { error: formatAuthEmailError(error.message) },
+            { status: isRateLimitErrorMessage(error.message) ? 429 : 400 }
+          );
         }
         return NextResponse.json({
           ok: true,

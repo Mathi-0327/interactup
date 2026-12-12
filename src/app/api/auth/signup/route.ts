@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { hashPassword, setSessionCookie, toSafeUser } from "@/lib/auth";
+import {
+  formatAuthEmailError,
+  getRequestOrigin,
+  hashPassword,
+  isRateLimitErrorMessage,
+  setSessionCookie,
+  toSafeUser,
+} from "@/lib/auth";
 import { genId, readDb, writeDb } from "@/lib/store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -26,7 +33,7 @@ export async function POST(req: Request) {
     }
 
     const normalizedEmail = parsed.data.email.trim().toLowerCase();
-    const origin = new URL(req.url).origin;
+    const origin = getRequestOrigin(req);
 
     if (isSupabaseConfigured()) {
       const supabase = await createSupabaseServerClient();
@@ -44,7 +51,10 @@ export async function POST(req: Request) {
           },
         });
         if (error) {
-          return NextResponse.json({ error: error.message }, { status: 400 });
+          return NextResponse.json(
+            { error: formatAuthEmailError(error.message) },
+            { status: isRateLimitErrorMessage(error.message) ? 429 : 400 }
+          );
         }
         const requiresEmailVerification = !data.session;
         return NextResponse.json(

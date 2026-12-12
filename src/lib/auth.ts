@@ -153,6 +153,28 @@ export function toSafeUser(user: User): SafeUser {
   return safe;
 }
 
+export function getRequestOrigin(req: Request): string {
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || req.headers.get("host")?.trim();
+  const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (host) {
+    const proto = forwardedProto || (host.startsWith("localhost") ? "http" : "https");
+    return `${proto}://${host}`;
+  }
+  return new URL(req.url).origin;
+}
+
+export function isRateLimitErrorMessage(message: string): boolean {
+  return /rate limit/i.test(message);
+}
+
+export function formatAuthEmailError(message: string): string {
+  if (isRateLimitErrorMessage(message)) {
+    return "Email sending limit reached (Supabase's default mailer allows 2 auth emails/hour). Wait up to an hour, or configure Custom SMTP in Supabase Authentication Settings.";
+  }
+  return message;
+}
+
 export async function getCurrentSafeUser(): Promise<SafeUser | null> {
   if (isSupabaseConfigured()) {
     try {
