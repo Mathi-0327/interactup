@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { GoogleOAuthButton } from "@/components/auth/GoogleOAuthButton";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function LoginFormInner() {
   const router = useRouter();
@@ -21,7 +21,9 @@ function LoginFormInner() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     callbackErr === "verification_failed"
-      ? "Verification link was invalid or expired. Please sign in or request a new link."
+      ? "Verification or Google login link was invalid or expired. Please try again."
+      : callbackErr
+      ? decodeURIComponent(callbackErr)
       : null
   );
 
@@ -52,19 +54,6 @@ function LoginFormInner() {
       setLoading(false);
     }
   };
-
-  const handleGoogleLogin = async () => {
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) return;
-    await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextUrl)}`,
-      },
-    });
-  };
-
-  const hasSupabaseBrowser = Boolean(createSupabaseBrowserClient());
 
   return (
     <GlassCard strong interactive={false} className="w-full max-w-md p-8 space-y-6">
@@ -144,22 +133,7 @@ function LoginFormInner() {
         </button>
       </form>
 
-      {hasSupabaseBrowser && (
-        <div className="space-y-3">
-          <div className="relative flex items-center">
-            <div className="flex-grow border-t border-[var(--glass-border)]" />
-            <span className="px-3 text-[11px] font-mono-data text-[var(--text-muted)]">OR</span>
-            <div className="flex-grow border-t border-[var(--glass-border)]" />
-          </div>
-          <button
-            type="button"
-            onClick={() => void handleGoogleLogin()}
-            className="glass-pill w-full rounded-full px-4 py-2.5 text-xs font-semibold hover:bg-[var(--surface-subtle)]"
-          >
-            Continue with Google
-          </button>
-        </div>
-      )}
+      <GoogleOAuthButton nextUrl={nextUrl} onError={setError} />
 
       <p className="text-center text-xs text-[var(--text-secondary)]">
         New to InteractUp?{" "}

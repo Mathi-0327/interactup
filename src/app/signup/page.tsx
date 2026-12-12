@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, UserPlus } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { GoogleOAuthButton } from "@/components/auth/GoogleOAuthButton";
 import { useAuth } from "@/components/providers/AuthProvider";
 
 function SignupFormInner() {
@@ -134,6 +135,8 @@ function SignupFormInner() {
           </button>
         </form>
       )}
+
+      {!verifyNotice && <GoogleOAuthButton nextUrl={nextUrl} onError={setError} />}
 
       <p className="text-center text-xs text-[var(--text-secondary)]">
         Already have an account?{" "}

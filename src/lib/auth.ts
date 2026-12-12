@@ -194,6 +194,7 @@ export async function getCurrentSafeUser(): Promise<SafeUser | null> {
             name:
               profile?.name ||
               (user.user_metadata?.name as string) ||
+              (user.user_metadata?.full_name as string) ||
               user.email.split("@")[0],
             email: user.email,
             role: (profile?.role as User["role"]) || "member",
