@@ -1,39 +1,30 @@
-# InteractUp Nexus — Supabase & Vercel Deployment Guide
+# InteractUp Nexus — Supabase & Render Deployment Guide
 
-## 1. Local Development (Zero-Config Fallback)
+## 1. Local Development
 ```bash
 npm install
 npm run dev
 ```
-Open `http://localhost:3000`. Without `.env.local`, the app automatically uses local JSON persistence (`data/nexus-db.json`, with in-memory fallback on read-only serverless filesystems).
+Open `http://localhost:3000`. With `.env.local` configured, all Auth & data persist in Supabase PostgreSQL; without `.env.local`, the app automatically uses local JSON persistence (`data/nexus-db.json`).
 
 ---
 
-## 2. Connect Supabase (Auth + Cloud PostgreSQL)
-1. Create a new project at [supabase.com/dashboard](https://supabase.com/dashboard).
-2. Open **SQL Editor → New Query**, paste the full contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**.
-   - Creates `profiles` (auto-synced with `auth.users`), `events`, `event_registrations`, `applications`, `enquiries`, `practice_sessions`, `stances`, `site_config`, and `audit_log` with Row-Level Security (RLS) policies.
-   - Seeds the initial 7 published events, 3 debate stances, and baseline stats/announcements safely (`on conflict do nothing`).
-3. In **Authentication → URL Configuration**, add your site URL and redirect URLs:
-   - Site URL: `https://your-domain.vercel.app` (or `http://localhost:3000` for local dev)
-   - Redirect URLs:
-     - `http://localhost:3000/auth/callback`
-     - `https://your-domain.vercel.app/auth/callback`
-4. Copy `.env.example` to `.env.local` and fill in your credentials from **Project Settings → API**:
-   ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
-   SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
-   NEXUS_SESSION_SECRET=replace-with-random-32-char-secret
-   ```
-5. To grant admin console access (`/admin`) to your account after signing up, run in Supabase SQL Editor:
+## 2. Supabase Setup (Auth + Cloud PostgreSQL)
+1. Create or open your project at [supabase.com/dashboard](https://supabase.com/dashboard).
+2. Open **SQL Editor → New Query**, paste [`supabase/schema.sql`](supabase/schema.sql), and click **Run**.
+3. Copy your project keys from **Project Settings → API Keys**:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Publishable / `anon` key)
+   - `SUPABASE_SERVICE_ROLE_KEY` (Secret / `service_role` key)
+4. Put them in `d:\demo\.env.local` for local testing (see [`.env.example`](.env.example)).
+5. After signing up your account on `/signup`, promote it to admin in Supabase SQL Editor:
    ```sql
    update public.profiles set role = 'admin' where email = 'you@yourdomain.com';
    ```
 
 ---
 
-## 3. Production Build Verification
+## 3. Production Build Check
 ```bash
 npx tsc --noEmit
 npm run build
@@ -42,20 +33,35 @@ npm run start
 
 ---
 
-## 4. Deploy to Vercel
-### Option A — Vercel CLI
-```bash
-vercel login
-vercel link
-vercel env add NEXT_PUBLIC_SUPABASE_URL production
-vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
-vercel env add SUPABASE_SERVICE_ROLE_KEY production
-vercel env add NEXUS_SESSION_SECRET production
-vercel --prod
-```
+## 4. Deploy to Render (Recommended — Node.js from GitHub)
 
-### Option B — GitHub + Vercel Dashboard
-1. Push this repository (`d:\demo`) to GitHub.
-2. Import the repository at [vercel.com/new](https://vercel.com/new).
-3. Add the four environment variables above in **Project Settings → Environment Variables**.
-4. Deploy, then attach your custom domain (e.g. `interactup.in`) under **Project Settings → Domains**.
+### Option A — One-Click Blueprint (`render.yaml` included)
+1. Log in to [dashboard.render.com](https://dashboard.render.com) (using GitHub or email — no Google sign-in required).
+2. Click **New + → Blueprint**.
+3. Connect your GitHub account and select **`Mathi-0327/interactup`**.
+4. Render automatically reads [`render.yaml`](render.yaml) (`npm ci --include=dev && npm run build`, `npm run start`, Node `22.14.0`, and auto-generates `NEXUS_SESSION_SECRET`).
+5. Paste your 3 Supabase environment variables when prompted:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+6. Click **Apply** and wait for the build to go live (`https://interactup-nexus.onrender.com`).
+
+### Option B — Manual Web Service on Render
+1. Click **New + → Web Service** and select `Mathi-0327/interactup`.
+2. **Runtime:** `Node`
+3. **Build Command:** `npm ci --include=dev && npm run build`
+4. **Start Command:** `npm run start`
+5. Add Environment Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXUS_SESSION_SECRET`.
+6. Click **Create Web Service**.
+
+---
+
+## 5. Finalize Supabase Redirect URLs & Custom Domain (`interactup.in`)
+1. Copy your live Render URL (e.g., `https://interactup-nexus.onrender.com`).
+2. In **Supabase → Authentication → URL Configuration**:
+   - Set **Site URL** to `https://interactup-nexus.onrender.com` (or `https://interactup.in` once connected).
+   - Add to **Redirect URLs**:
+     - `http://localhost:3000/auth/callback`
+     - `https://interactup-nexus.onrender.com/auth/callback`
+     - `https://interactup.in/auth/callback`
+3. *(Optional)* Add custom domain `interactup.in` in **Render → Service Settings → Custom Domains**.
